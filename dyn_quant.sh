@@ -14,7 +14,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 ctx=${CTX:-512}
 py=${PYTHON:-python3}  # needs the gguf package
 
-[ -f "$out/imatrix.gguf" ] || llama-imatrix -m "$src" -f "$cal/calibration.txt" -o "$out/imatrix.gguf" -c "$ctx" --chunks "${CHUNKS:-200}" -ngl 99
+# llama-imatrix saves partial files while it runs, so write to a temp name and rename when complete.
+[ -f "$out/imatrix.gguf" ] || { llama-imatrix -m "$src" -f "$cal/calibration.txt" -o "$out/imatrix.partial.gguf" -c "$ctx" --chunks "${CHUNKS:-200}" -ngl 99 && mv "$out/imatrix.partial.gguf" "$out/imatrix.gguf"; }
 [ -f "$out/work/base.kld" ] || llama-perplexity -m "$src" -f "$cal/heldout.txt" -c "$ctx" -ngl 99 --chunks "${KLD_CHUNKS:-32}" --kl-divergence-base "$out/work/base.kld" > "$out/work/base.log" 2>&1
 
 results="$out/results.json"
