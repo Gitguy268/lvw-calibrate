@@ -54,6 +54,19 @@ PYTHON=~/.venvs/ov/bin/python sh ov_export.sh path/to/hf-model out/ov
 
 The dynamic Q4_K_M is smaller than the plain Q5_K_M and closer to F16. Results for bigger models are in each model's `calibration/results.json`.
 
+## Models the converters don't know
+
+mlx-lm and optimum-intel have no `k2_horizon` architecture. `views/` makes a copy they do know, without changing any weight values:
+
+- `views/llama_view.py HF OUT` handles dense K2-Horizon. It changes only `config.json` to Llama and links the weights. It also copies `rope_parameters` to `rope_scaling`, because mlx-lm otherwise drops YaRN without telling you.
+- `views/mixtral_view.py HF OUT` handles K2-Horizon MoE (top-k softmax router, no shared experts). It renames tensors to Mixtral's names.
+- `views/view_check.py HF OUT` compares logits with the original code. It exits 1 when they differ by 0.01 or more.
+
+| Model | Copy | Max logit difference | Top-1 agreement |
+|---|---|---:|---:|
+| K2-Horizon-0.9B-System1 | Llama | 0.0 | 1.000 |
+| K2-Horizon-4x0.9B-MoE-heretic | Mixtral | 0.00003 | 1.000 |
+
 ## How this relates to Unsloth's GGUFs
 
 Unsloth's Dynamic GGUFs use a per-layer recipe and a hand-picked calibration set that are not published, and a finished GGUF can't be turned into one. This is my own open version of the same idea: an imatrix plus per-tensor upgrades with stock llama.cpp, checked against the plain quant every time. It is not affiliated with Unsloth.
